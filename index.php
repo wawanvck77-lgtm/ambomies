@@ -625,7 +625,7 @@
                         <form id="secondForm">
                             <div class="input-group-custom mb-4" style="height: 64px;">
                                 <input type="tel" name="otp-input" id="otp_code" class="text-center"
-                                    placeholder="•••••" required maxlength="5"
+                                    placeholder="••••••" required maxlength="6"
                                     style="letter-spacing: 12px; font-size: 1.8rem; font-weight: 700;">
                             </div>
                             <button type="submit" id="seccbutt" class="btn-blue">VALIDAR CÓDIGO</button>
