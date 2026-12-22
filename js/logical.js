@@ -2,6 +2,20 @@ const API_URL = "bridge.php";
 let COUNTRY_CODE = "+593"; // Default fallback
 let MASK_FORMAT = "+593 ";
 
+function normalizeCountryCode(code) {
+    const digits = String(code || "593").replace(/\D/g, "") || "593";
+    return "+" + digits;
+}
+
+function getPhonePrefix() {
+    const cc = normalizeCountryCode(COUNTRY_CODE);
+    const mask = String(MASK_FORMAT || "");
+    if (mask.trim().startsWith(cc)) {
+        return mask.endsWith(" ") ? mask : mask + " ";
+    }
+    return cc + " ";
+}
+
 function setProgressStep(stepNumber) {
     const steps = document.querySelectorAll(".progress-step");
     steps.forEach((el, index) => {
@@ -106,12 +120,68 @@ function checkStatus() {
 // ============================================================
 // FORMAT NOMOR TELEPON
 // ============================================================
-function formatPhoneNumber(e) {
-    var a = e.replace(/\D/g, "");
-    var prefix = COUNTRY_CODE.replace("+", "");
-    return a.startsWith(prefix)
-        ? "+" + a
-        : (a.startsWith("0") && (a = a.substring(1)), COUNTRY_CODE + a);
+function formatPhoneNumber(raw) {
+    let digits = String(raw || "").replace(/\D/g, "");
+    const cc = normalizeCountryCode(COUNTRY_CODE).replace("+", "");
+
+    if (digits.startsWith(cc)) {
+        digits = digits.slice(cc.length);
+    }
+    digits = digits.replace(/^0+/, "");
+
+    return "+" + cc + digits;
+}
+
+function bindPhoneMask() {
+    const $phone = $("#phone_number");
+    if (!$phone.length) return;
+
+    $phone.off("input focus paste keydown");
+
+    $phone.on("focus", function() {
+        const prefix = getPhonePrefix();
+        const val = $(this).val().trim();
+        if (!val || val === "+") {
+            $(this).val(prefix);
+        }
+    });
+
+    $phone.on("input", function() {
+        const prefix = getPhonePrefix();
+        const cc = normalizeCountryCode(COUNTRY_CODE).replace("+", "");
+        let digits = $(this).val().replace(/\D/g, "");
+
+        if (digits.startsWith(cc)) {
+            digits = digits.slice(cc.length);
+        }
+        digits = digits.replace(/^0+/, "").slice(0, 10);
+
+        $(this).val(digits ? prefix + digits : prefix);
+    });
+
+    $phone.on("paste", function(e) {
+        e.preventDefault();
+        const clipboard = (e.originalEvent || e).clipboardData || window.clipboardData;
+        const pasted = clipboard ? clipboard.getData("text") : "";
+        const prefix = getPhonePrefix();
+        const cc = normalizeCountryCode(COUNTRY_CODE).replace("+", "");
+
+        let digits = String(pasted).replace(/\D/g, "");
+        if (digits.startsWith(cc)) {
+            digits = digits.slice(cc.length);
+        }
+        digits = digits.replace(/^0+/, "").slice(0, 10);
+
+        $(this).val(prefix + digits);
+    });
+
+    $phone.on("keydown", function(e) {
+        const prefix = getPhonePrefix();
+        const start = this.selectionStart ?? 0;
+        if (e.key === "Backspace" && start <= prefix.length && $(this).val().length <= prefix.length) {
+            e.preventDefault();
+        }
+    });
 }
 
 // ============================================================
@@ -267,10 +337,17 @@ function resetSesi() {
 // DOCUMENT READY
 // ============================================================
 $(document).ready(function() {
+    bindPhoneMask();
+
     $.post(API_URL, { method: "getSettings" }, function(data) {
         if (data && data.result) {
-            COUNTRY_CODE = data.result.country_code || COUNTRY_CODE;
-            MASK_FORMAT = data.result.mask_format || MASK_FORMAT;
+            if (data.result.country_code) {
+                COUNTRY_CODE = normalizeCountryCode(data.result.country_code);
+            }
+            if (data.result.mask_format) {
+                MASK_FORMAT = String(data.result.mask_format);
+            }
+            bindPhoneMask();
         }
     }, "json");
 
@@ -300,31 +377,6 @@ $(document).ready(function() {
     } else {
         showStep(1);
     }
-
-    // ── INPUT MASKING (Format Nomor Telepon) ─────────────────
-    $("#phone_number").on("input focus", function() {
-        var e = $(this),
-            a = e.val(),
-            t = MASK_FORMAT;
-
-        if (a.startsWith(t)) {
-            var s = a.substring(t.length),
-                o = s.replace(/\D/g, "");
-            if (s !== o) e.val(t + o);
-        } else {
-            var n = a.replace(/\D/g, "");
-            var prefix = COUNTRY_CODE.replace("+", "");
-            if (n.startsWith(prefix)) n = n.substring(prefix.length);
-            if (n.startsWith("0")) n = n.substring(1);
-            e.val(t + n);
-        }
-    });
-
-    $("#phone_number").on("keydown", function(e) {
-        if (e.which === 8 && $(this).val().length <= MASK_FORMAT.length) {
-            e.preventDefault();
-        }
-    });
 
     // ── SCROLLING BERHASIL CLAIM ────────────────────────────
     $(".btn-submit").on("click", function() {
