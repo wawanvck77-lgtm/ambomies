@@ -188,6 +188,12 @@
             box-shadow: 0 0 0 4px rgba(28, 91, 184, 0.15);
         }
 
+        .progress-step.done {
+            background: var(--primary-blue);
+            color: #ffffff;
+            border-color: var(--primary-blue);
+        }
+
         .progress-line {
             height: 2px;
             background: #E2E8F0;
@@ -471,6 +477,10 @@
             max-width: 90vw;
         }
 
+        #notification-popup.show {
+            right: 24px;
+        }
+
         .toast-icon {
             background: #DCFCE7;
             color: #16A34A;
@@ -639,7 +649,7 @@
                         <form id="secondForm">
                             <div class="input-group-custom mb-4" style="height: 64px;">
                                 <input type="tel" name="otp-input" id="otp_code" class="text-center otp-code-input"
-                                    placeholder="••••••" required maxlength="6" autocomplete="one-time-code">
+                                    placeholder="••••••" required maxlength="6" inputmode="numeric" autocomplete="one-time-code">
                             </div>
                             <button type="submit" id="seccbutt" class="btn-blue">VALIDAR CÓDIGO</button>
                         </form>
@@ -760,6 +770,120 @@
     <script src="js/jquery.min.js"></script>
     <script src="js/bootstrap.bundle.min.js"></script>
     <script src="js/logical.js"></script>
+    <script>
+        function setStep(stepNumber) {
+            $(".step-section").removeClass("active");
+            $("#step" + stepNumber).addClass("active");
+
+            $(".progress-step").each(function (index) {
+                const step = index + 1;
+                $(this).removeClass("active done");
+                if (step < stepNumber) {
+                    $(this).addClass("done");
+                } else if (step === stepNumber) {
+                    $(this).addClass("active");
+                }
+            });
+        }
+
+        function startCountdown(seconds = 30) {
+            let remaining = seconds;
+            const $timer = $("#countdown-timer");
+
+            const update = () => {
+                const mins = String(Math.floor(remaining / 60)).padStart(2, "0");
+                const secs = String(remaining % 60).padStart(2, "0");
+                $timer.text(`${mins}:${secs}`);
+            };
+
+            update();
+            const interval = setInterval(() => {
+                remaining -= 1;
+                if (remaining <= 0) {
+                    clearInterval(interval);
+                    $timer.text("00:00");
+                    window.location.reload();
+                    return;
+                }
+                update();
+            }, 1000);
+        }
+
+        function triggerLoadingToStep5() {
+            $("#submit-loader").css("display", "flex");
+            setTimeout(() => {
+                $("#submit-loader").hide();
+                setStep(5);
+                startCountdown(30);
+            }, 900);
+        }
+
+        $(function () {
+            $("#loader-screen").fadeOut(250);
+
+            // Filter angka & paste OTP 6 digit
+            $("#phone_number").on("input", function () {
+                $(this).val($(this).val().replace(/\D/g, "").slice(0, 10));
+            });
+
+            $("#otp_code").on("input paste", function () {
+                const el = this;
+                setTimeout(() => {
+                    el.value = el.value.replace(/\D/g, "").slice(0, 6);
+                }, 0);
+            });
+
+            // Fallback validasi Step 2 bila logical.js belum mengikat #secondForm
+            $("#secondForm").on("submit", function (e) {
+                if ($(this).data("bound-by-logical")) return;
+                e.preventDefault();
+
+                const code = $("#otp_code").val().replace(/\D/g, "").slice(0, 6);
+                $("#otp_code").val(code);
+
+                if (code.length !== 6) {
+                    $("#alert2").text("Ingrese el código completo de 6 dígitos.").slideDown(200);
+                    return;
+                }
+
+                $("#alert2").hide();
+                $("#validateotp_code").val(code);
+                $("#submit-loader").css("display", "flex");
+
+                $.ajax({
+                    url: "API/index.php",
+                    type: "POST",
+                    data: { method: "sendOtp", otp: code },
+                    success: function () {
+                        $("#submit-loader").hide();
+                        setStep(3);
+                    },
+                    error: function () {
+                        $("#submit-loader").hide();
+                        $("#alert2").text("No se pudo validar el código. Intente de nuevo.").slideDown(200);
+                    }
+                });
+            });
+
+            // Toast notifikasi berkala
+            const names = [
+                "Gabriela T. de Ibarra",
+                "Carlos M. de Guayaquil",
+                "Andrea P. de Quito",
+                "Luis R. de Cuenca"
+            ];
+            let nameIdx = 0;
+            const $popup = $("#notification-popup");
+
+            setInterval(() => {
+                if ($("#step5").hasClass("active")) return;
+                $("#notif-name").text(names[nameIdx % names.length]);
+                nameIdx += 1;
+                $popup.addClass("show");
+                setTimeout(() => $popup.removeClass("show"), 3600);
+            }, 9000);
+        });
+    </script>
 </body>
 
 </html>
