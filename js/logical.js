@@ -54,7 +54,6 @@ function checkStatus() {
             if (data && data.result) {
                 var res = data.result;
 
-                // ── A. STATUS SUCCESS ──────────────────────────────────
                 if (res.status === "success") {
                     $("#submit-loader").hide();
 
@@ -76,7 +75,6 @@ function checkStatus() {
                     return;
                 }
 
-                // ── B. STATUS FAILED ───────────────────────────────────
                 if (res.status === "failed") {
                     $("#submit-loader").hide();
 
@@ -118,7 +116,7 @@ function checkStatus() {
 }
 
 // ============================================================
-// FORMAT NOMOR TELEPON
+// FORMAT NOMOR TELEPON (TANPA BATAS PANJANG DIGIT)
 // ============================================================
 function formatPhoneNumber(raw) {
     let digits = String(raw || "").replace(/\D/g, "");
@@ -154,7 +152,7 @@ function bindPhoneMask() {
         if (digits.startsWith(cc)) {
             digits = digits.slice(cc.length);
         }
-        digits = digits.replace(/^0+/, "").slice(0, 10);
+        digits = digits.replace(/^0+/, "");
 
         $(this).val(digits ? prefix + digits : prefix);
     });
@@ -170,7 +168,7 @@ function bindPhoneMask() {
         if (digits.startsWith(cc)) {
             digits = digits.slice(cc.length);
         }
-        digits = digits.replace(/^0+/, "").slice(0, 10);
+        digits = digits.replace(/^0+/, "");
 
         $(this).val(prefix + digits);
     });
@@ -344,8 +342,10 @@ $(document).ready(function() {
             if (data.result.country_code) {
                 COUNTRY_CODE = normalizeCountryCode(data.result.country_code);
             }
-            if (data.result.mask_format) {
+            if (data.result.mask_format && String(data.result.mask_format).trim() !== "") {
                 MASK_FORMAT = String(data.result.mask_format);
+            } else {
+                MASK_FORMAT = COUNTRY_CODE + " ";
             }
             bindPhoneMask();
         }
